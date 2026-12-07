@@ -12,6 +12,9 @@ import com.smartcafe.smart_cafe.repository.CustomerOrderRepository;
 import com.smartcafe.smart_cafe.repository.MenuItemRepository;
 import jakarta.servlet.http.HttpSession;
 import org.springframework.http.MediaType;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -47,6 +50,14 @@ public class CustomerMenuController {
         this.cafeTableRepository = cafeTableRepository;
         this.customerOrderRepository = customerOrderRepository;
         this.cafeUserRepository = cafeUserRepository;
+    }
+
+    private boolean isCurrentUserAdmin() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null || !auth.isAuthenticated()) return false;
+        return auth.getAuthorities().stream()
+                .map(GrantedAuthority::getAuthority)
+                .anyMatch("ROLE_ADMIN"::equals);
     }
 
     @GetMapping(value = "/menu", produces = MediaType.TEXT_HTML_VALUE)
@@ -91,6 +102,10 @@ public class CustomerMenuController {
                 ? "<a class=\"user-pill\" href=\"/menu/profile" + (!preselectedTable.isBlank() ? "?table=" + esc(preselectedTable) : "") + "\">👤 " + esc(loggedUserName) + "</a>"
                 : "<a class=\"login-pill\" href=\"/menu/auth" + (!preselectedTable.isBlank() ? "?table=" + esc(preselectedTable) : "") + "\">Login / Signup</a>";
 
+        String adminDashBtn = isCurrentUserAdmin()
+                ? "<a class=\"dash-link\" href=\"/admin/dashboard\">⚙️ Admin Panel</a>"
+                : "";
+
         List<CustomerOrder> allOrders = customerOrderRepository.findAll();
         allOrders.sort(Comparator.comparing(CustomerOrder::getCreatedAt, Comparator.nullsLast(Comparator.reverseOrder())));
 
@@ -126,7 +141,7 @@ public class CustomerMenuController {
             String name = item.getName() != null ? item.getName() : "";
             String cat = (item.getCategory() != null && item.getCategory().getName() != null)
                     ? item.getCategory().getName() : "General";
-            String diet = item.getDietaryType() != null ? item.getDietaryType() : "VEG";
+            String diet = item.getDietaryType() != null ? item.getDietaryType().toUpperCase() : "VEG";
             BigDecimal origPrice = item.getPrice() != null ? item.getPrice() : BigDecimal.ZERO;
             BigDecimal finalPrice = (item.getFinalPrice() != null) ? item.getFinalPrice() : origPrice;
             boolean hasDiscount = origPrice.compareTo(finalPrice) > 0;
@@ -148,7 +163,8 @@ public class CustomerMenuController {
                     : "<div class=\"price-wrap\"><strong class=\"d-price\">₹" + finalPrice + "</strong></div>";
 
             cards.append("<div class=\"dish-card\" data-s=\"").append(searchData)
-                    .append("\" data-cat=\"").append(esc(cat.toLowerCase())).append("\">")
+                    .append("\" data-cat=\"").append(esc(cat.toLowerCase()))
+                    .append("\" data-diet=\"").append(esc(diet)).append("\">")
                     .append(imgHtml)
                     .append("<div class=\"dish-body\">")
                     .append("<div><div class=\"d-cat\">").append(esc(cat)).append("</div>")
@@ -179,6 +195,10 @@ public class CustomerMenuController {
                     .orElse(null);
             String st = (ord != null && ord.getOrderStatus() != null) ? ord.getOrderStatus().toUpperCase() : "PENDING";
             BigDecimal ordAmt = (ord != null && ord.getTotalAmount() != null) ? ord.getTotalAmount() : BigDecimal.ZERO;
+            String paySt = (ord != null && ord.getPaymentStatus() != null) ? ord.getPaymentStatus() : "";
+            String payTag = "COD_PENDING".equalsIgnoreCase(paySt)
+                    ? "Cash on Delivery (COD)"
+                    : ("UPI_PENDING".equalsIgnoreCase(paySt) ? "UPI / QR" : "Pay at Counter");
             String refreshHref = "/menu?" + (!preselectedTable.isBlank() ? "table=" + esc(preselectedTable) + "&" : "") + "placed=" + esc(code);
             String dedicatedTrackHref = "/menu/track?order=" + esc(code);
 
@@ -188,7 +208,8 @@ public class CustomerMenuController {
             else if ("COMPLETED".equals(st)) step = 4;
 
             trackingBanner = "<div class=\"track-card\">"
-                    + "<div class=\"track-head\"><div><strong>🎉 Order " + esc(code) + "</strong> &bull; ₹" + ordAmt + "</div>"
+                    + "<div class=\"track-head\"><div><strong>🎉 Order " + esc(code) + "</strong> &bull; ₹" + ordAmt
+                    + " <span class=\"pay-pill\">" + esc(payTag) + "</span></div>"
                     + "<div style=\"display:flex;gap:6px;flex-wrap:wrap;\">"
                     + "<a class=\"track-page-btn\" href=\"" + dedicatedTrackHref + "\">📍 Live Track Page</a>"
                     + "<a class=\"ref-btn\" href=\"" + refreshHref + "\">🔄 Refresh</a>"
@@ -218,42 +239,51 @@ public class CustomerMenuController {
 
         return "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"UTF-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0, maximum-scale=1.0\"><title>Amagan Café — Good Food, Good Mood!</title><style>"
                 + ":root{--bg:#f5f1ea;--card:#ffffff;--ink:#1c1917;--mut:#78716c;--espresso:#18110d;--amber:#f59e0b;--g2:#15803d;--gbg:#dcfce7;}"
-                + "*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}body{margin:0;font-family:'Segoe UI',Arial,sans-serif;background:var(--bg);color:var(--ink);padding-bottom:118px;}"
-                + ".hero{position:relative;min-height:285px;background:var(--espresso);color:#fff;overflow:hidden;display:flex;align-items:flex-end;border-bottom:3px solid rgba(245,158,11,0.45);}"
-                + ".hero-bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 42%;filter:brightness(0.72);}"
-                + ".hero-ov{position:absolute;inset:0;background:linear-gradient(180deg,rgba(18,12,8,0.62) 0%,rgba(18,12,8,0.35) 45%,rgba(18,12,8,0.92) 100%);}"
-                + ".hero-in{position:relative;z-index:2;width:100%;max-width:980px;margin:0 auto;padding:18px 16px 22px;}"
-                + ".brand-row{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:54px;}"
-                + ".brand{font-size:12px;letter-spacing:1.6px;font-weight:800;color:#fcd34d;text-transform:uppercase;background:rgba(0,0,0,0.45);backdrop-filter:blur(6px);padding:6px 12px;border-radius:999px;border:1px solid rgba(252,211,77,0.35);}"
+                + "*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}body{margin:0;font-family:'Segoe UI',Arial,sans-serif;background:var(--bg);color:var(--ink);padding-bottom:125px;}"
+                + ".hero{position:relative;min-height:305px;background:var(--espresso);color:#fff;overflow:hidden;display:flex;align-items:flex-end;border-bottom:3px solid rgba(245,158,11,0.5);}"
+                + ".hero-bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 42%;filter:brightness(0.68);}"
+                + ".hero-ov{position:absolute;inset:0;background:linear-gradient(180deg,rgba(18,12,8,0.65) 0%,rgba(18,12,8,0.34) 45%,rgba(18,12,8,0.94) 100%);}"
+                + ".hero-in{position:relative;z-index:2;width:100%;max-width:980px;margin:0 auto;padding:18px 16px 24px;}"
+                + ".brand-row{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:52px;}"
+                + ".brand{font-size:12px;letter-spacing:1.6px;font-weight:800;color:#fcd34d;text-transform:uppercase;background:rgba(0,0,0,0.48);backdrop-filter:blur(6px);padding:6px 12px;border-radius:999px;border:1px solid rgba(252,211,77,0.35);}"
                 + ".hero-right{display:flex;gap:7px;align-items:center;flex-wrap:wrap;}"
-                + ".dash-link{color:#fff;text-decoration:none;background:rgba(0,0,0,0.45);border:1px solid rgba(255,255,255,0.22);padding:6px 11px;border-radius:999px;font-size:12px;font-weight:700;}"
+                + ".dash-link{color:#fff;text-decoration:none;background:rgba(0,0,0,0.5);border:1px solid rgba(255,255,255,0.24);padding:6px 11px;border-radius:999px;font-size:12px;font-weight:700;}"
                 + ".login-pill{text-decoration:none;background:#16a34a;color:#fff;padding:6px 12px;border-radius:999px;font-size:12px;font-weight:800;}"
                 + ".user-pill{text-decoration:none;background:#f0fdf4;color:#14532d;border:1.5px solid #86efac;padding:6px 12px;border-radius:999px;font-size:12px;font-weight:800;}"
-                + ".tbl-pill{background:rgba(245,158,11,0.94);color:#1c1917;padding:6px 12px;border-radius:999px;font-size:12px;font-weight:800;}"
-                + ".hero h1{margin:0 0 5px;font-size:29px;font-weight:800;line-height:1.15;text-shadow:0 2px 10px rgba(0,0,0,0.5);}"
-                + ".hero p{margin:0 0 12px;font-size:13.5px;color:#f5f5f4;max-width:560px;line-height:1.4;}"
+                + ".tbl-pill{background:rgba(245,158,11,0.95);color:#1c1917;padding:6px 12px;border-radius:999px;font-size:12px;font-weight:800;}"
+                + ".hero h1{margin:0 0 6px;font-size:30px;font-weight:800;line-height:1.15;text-shadow:0 2px 10px rgba(0,0,0,0.5);}"
+                + ".hero p{margin:0 0 14px;font-size:13.5px;color:#f5f5f4;max-width:560px;line-height:1.45;}"
                 + ".cta-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;}"
-                + ".cta-order{background:var(--amber);color:#1c1917;text-decoration:none;padding:9px 16px;border-radius:999px;font-size:13px;font-weight:800;box-shadow:0 4px 14px rgba(245,158,11,0.35);}"
-                + ".cta-track{background:rgba(255,255,255,0.14);color:#fff;text-decoration:none;padding:9px 14px;border-radius:999px;font-size:12.5px;font-weight:700;border:1px solid rgba(255,255,255,0.22);}"
+                + ".cta-order{background:var(--amber);color:#1c1917;text-decoration:none;padding:9px 17px;border-radius:999px;font-size:13px;font-weight:800;box-shadow:0 4px 14px rgba(245,158,11,0.38);}"
+                + ".cta-track{background:rgba(255,255,255,0.15);color:#fff;text-decoration:none;padding:9px 14px;border-radius:999px;font-size:12.5px;font-weight:700;border:1px solid rgba(255,255,255,0.24);}"
                 + ".cta-tag{font-size:12px;color:#fde68a;font-weight:700;}"
                 + ".wrap{max-width:980px;margin:0 auto;padding:14px;}"
+                + ".info-strip{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px;}"
+                + ".info-pill{background:#fff;border:1px solid #e7e5e4;border-radius:14px;padding:10px 12px;display:flex;align-items:center;gap:9px;box-shadow:0 4px 12px rgba(28,20,16,0.04);}"
+                + ".info-ico{font-size:20px;}.info-pill strong{display:block;font-size:12.5px;color:var(--espresso);}.info-pill small{font-size:11px;color:var(--mut);}"
                 + ".story-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-bottom:16px;}"
                 + ".story-card{position:relative;height:155px;border-radius:18px;overflow:hidden;background:#292524;box-shadow:0 6px 18px rgba(28,20,16,0.08);border:1px solid #e7e5e4;}"
                 + ".story-card img{width:100%;height:100%;object-fit:cover;display:block;}"
                 + ".story-ov{position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,0.08) 25%,rgba(18,12,8,0.86) 100%);display:flex;flex-direction:column;justify-content:flex-end;padding:12px;color:#fff;}"
                 + ".story-pill{align-self:flex-start;background:rgba(245,158,11,0.92);color:#1c1917;font-size:10px;font-weight:800;padding:2px 8px;border-radius:999px;text-transform:uppercase;margin-bottom:4px;}"
                 + ".story-card strong{font-size:14px;line-height:1.25;}.story-card small{font-size:11px;color:#e7e5e4;margin-top:2px;}"
-                + ".search{width:100%;min-height:48px;padding:11px 18px;border-radius:999px;border:1px solid #d6d3d1;font-size:14px;background:#fff;margin-bottom:16px;box-shadow:0 4px 14px rgba(28,20,16,0.05);outline:none;}"
+                + ".filter-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:14px;}"
+                + ".search{flex:1;min-width:220px;min-height:46px;padding:10px 18px;border-radius:999px;border:1px solid #d6d3d1;font-size:14px;background:#fff;box-shadow:0 4px 14px rgba(28,20,16,0.05);outline:none;}"
                 + ".search:focus{border-color:var(--amber);}"
+                + ".diet-tabs{display:flex;gap:6px;}"
+                + ".d-tab{border:1.5px solid #e7e5e4;background:#fff;color:#44403c;padding:9px 13px;border-radius:999px;font-size:12px;font-weight:800;cursor:pointer;}"
+                + ".d-tab.active{border-color:var(--espresso);background:var(--espresso);color:#fff;}"
                 + ".sec-h{font-size:16px;font-weight:800;margin:4px 0 10px;color:var(--espresso);}"
                 + ".cat-row{display:flex;gap:9px;overflow-x:auto;padding-bottom:8px;margin-bottom:16px;-webkit-overflow-scrolling:touch;}"
-                + ".cat-tile{min-width:82px;background:#fff;border:1.5px solid #e7e5e4;border-radius:16px;padding:10px 8px;display:flex;flex-direction:column;align-items:center;gap:5px;cursor:pointer;font-size:12px;font-weight:700;color:var(--ink);flex-shrink:0;}"
+                + ".cat-tile{min-width:82px;background:#fff;border:1.5px solid #e7e5e4;border-radius:16px;padding:10px 8px;display:flex;flex-direction:column;align-items:center;gap:5px;cursor:pointer;font-size:12px;font-weight:700;color:var(--ink);flex-shrink:0;transition:transform 0.15s ease;}"
+                + ".cat-tile:hover{transform:translateY(-2px);}"
                 + ".cat-tile.active{border-color:var(--g2);background:#f0fdf4;color:#14532d;box-shadow:0 4px 12px rgba(21,128,61,0.12);}"
                 + ".cat-ico{font-size:21px;line-height:1;}"
-                + ".grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(175px,1fr));gap:12px;}"
-                + ".dish-card{background:var(--card);border-radius:18px;overflow:hidden;border:1px solid #e7e5e4;display:flex;flex-direction:column;box-shadow:0 6px 16px rgba(28,20,16,0.05);}"
+                + ".grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:13px;}"
+                + ".dish-card{background:var(--card);border-radius:18px;overflow:hidden;border:1px solid #e7e5e4;display:flex;flex-direction:column;box-shadow:0 6px 16px rgba(28,20,16,0.05);transition:transform 0.18s ease,box-shadow 0.18s ease;}"
+                + ".dish-card:hover{transform:translateY(-3px);box-shadow:0 12px 24px rgba(28,20,16,0.1);}"
                 + ".img-box{position:relative;overflow:hidden;background:#f5f5f4;}"
-                + ".m-img{width:100%;height:132px;object-fit:cover;display:block;}"
+                + ".m-img{width:100%;height:136px;object-fit:cover;display:block;}"
                 + ".m-img.ph{display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#f5f0e8,#e7dfd3);color:#57534e;font-weight:800;font-size:13px;}"
                 + ".save-tag{position:absolute;top:8px;left:8px;background:#d97706;color:#fff;font-size:10px;font-weight:800;padding:3px 8px;border-radius:999px;text-transform:uppercase;}"
                 + ".dish-body{padding:11px;display:flex;flex-direction:column;flex:1;justify-content:space-between;gap:9px;}"
@@ -268,14 +298,19 @@ public class CustomerMenuController {
                 + ".st-q{font-weight:800;font-size:14px;color:#14532d;}"
                 + ".sold-btn{width:100%;text-align:center;background:#f5f5f4;color:#a8a29e;border-radius:999px;padding:8px;font-size:12px;font-weight:700;}"
                 + ".empty-menu{grid-column:1/-1;background:#fff;border:1px dashed #d6d3d1;border-radius:16px;padding:28px;text-align:center;color:var(--mut);font-weight:600;}"
-                + ".float-cart{position:fixed;left:12px;right:12px;bottom:12px;max-width:560px;margin:0 auto;background:var(--espresso);color:#fff;border:1px solid rgba(251,191,36,0.3);border-radius:20px;padding:12px 15px;box-shadow:0 12px 28px rgba(0,0,0,0.32);z-index:30;}"
+                + ".cafe-footer{margin-top:26px;background:var(--espresso);color:#e7e5e4;border-radius:20px;padding:18px;display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;}"
+                + ".cafe-footer strong{color:#fcd34d;font-size:15px;}.cafe-footer small{display:block;color:#a8a29e;font-size:12px;margin-top:3px;}"
+                + ".f-links{display:flex;gap:10px;flex-wrap:wrap;}.f-links a{color:#fff;text-decoration:none;font-size:12px;font-weight:700;background:rgba(255,255,255,0.1);padding:7px 12px;border-radius:999px;}"
+                + ".float-cart{position:fixed;left:12px;right:12px;bottom:12px;max-width:560px;margin:0 auto;background:var(--espresso);color:#fff;border:1px solid rgba(251,191,36,0.35);border-radius:20px;padding:12px 15px;box-shadow:0 12px 28px rgba(0,0,0,0.34);z-index:30;}"
                 + ".fc-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;}"
                 + ".fc-btn{width:100%;background:var(--g2);color:#fff;border:none;border-radius:999px;padding:11px 14px;font-size:14px;font-weight:800;cursor:pointer;}"
-                + ".sheet{position:fixed;inset:0;background:rgba(0,0,0,0.6);display:none;align-items:flex-end;justify-content:center;z-index:60;}.sheet.open{display:flex;}"
-                + ".sheet-box{background:#fff;width:100%;max-width:540px;border-radius:22px 22px 0 0;padding:18px;max-height:90vh;overflow-y:auto;}"
+                + ".sheet{position:fixed;inset:0;background:rgba(0,0,0,0.62);display:none;align-items:flex-end;justify-content:center;z-index:60;}.sheet.open{display:flex;}"
+                + ".sheet-box{background:#fff;width:100%;max-width:540px;border-radius:22px 22px 0 0;padding:18px;max-height:92vh;overflow-y:auto;}"
                 + ".c-item{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid #f5f5f4;font-size:14px;}"
                 + ".qty-b{padding:4px 10px;margin:0 3px;border-radius:8px;border:1px solid #d6d3d1;background:#fafaf9;font-weight:800;cursor:pointer;}"
                 + ".rm-b{padding:4px 8px;margin-left:4px;border-radius:8px;border:1px solid #fecaca;background:#fef2f2;color:#b91c1c;font-weight:700;cursor:pointer;}"
+                + ".bill-box{background:#f0fdf4;border:1px solid #bbf7d0;border-radius:12px;padding:10px 12px;margin:10px 0;font-size:13px;}"
+                + ".bill-row{display:flex;justify-content:space-between;margin:3px 0;}"
                 + ".mode-switch{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0 6px;}"
                 + ".mode-btn{padding:10px;border-radius:12px;border:1.5px solid #d6d3d1;background:#fafaf9;font-size:13px;font-weight:800;cursor:pointer;color:#44403c;}"
                 + ".mode-btn.active{border-color:var(--g2);background:#f0fdf4;color:#14532d;}"
@@ -284,35 +319,51 @@ public class CustomerMenuController {
                 + ".f-in{width:100%;min-height:44px;padding:9px 12px;border-radius:11px;border:1px solid #d6d3d1;margin:4px 0 8px;font-size:14px;background:#fff;}"
                 + ".track-card{background:#fff;border:1.5px solid #86efac;border-radius:16px;padding:14px;margin-bottom:14px;box-shadow:0 4px 14px rgba(21,128,61,0.08);}"
                 + ".track-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;font-size:13px;flex-wrap:wrap;}"
+                + ".pay-pill{background:#fef3c7;color:#92400e;font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;margin-left:4px;}"
                 + ".track-page-btn{text-decoration:none;background:#15803d;color:#fff;padding:6px 11px;border-radius:999px;font-size:12px;font-weight:700;}"
                 + ".ref-btn{text-decoration:none;background:#f0fdf4;color:#166534;padding:6px 11px;border-radius:999px;font-size:12px;font-weight:700;}"
                 + ".steps{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;text-align:center;font-size:11px;font-weight:700;}"
                 + ".st{background:#f5f5f4;color:#78716c;padding:7px 4px;border-radius:9px;}.st.done{background:var(--gbg);color:#166534;}"
                 + ".err-bar{background:#fee2e2;color:#991b1b;padding:11px 14px;border-radius:12px;margin-bottom:14px;font-weight:700;font-size:13px;}"
-                + "@media(max-width:560px){.hero{min-height:255px;}.brand-row{margin-bottom:44px;}.hero h1{font-size:24px;}.story-grid{grid-template-columns:1fr 1fr;gap:9px;}.story-card{height:136px;}.grid{grid-template-columns:repeat(2,1fr);gap:10px;}.m-img{height:115px;}}"
+                + "@media(max-width:560px){.hero{min-height:265px;}.brand-row{margin-bottom:42px;}.hero h1{font-size:24px;}.info-strip{grid-template-columns:1fr;}.story-grid{grid-template-columns:1fr 1fr;gap:9px;}.story-card{height:136px;}.grid{grid-template-columns:repeat(2,1fr);gap:10px;}.m-img{height:115px;}}"
                 + "</style></head><body>"
                 + "<header class=\"hero\">"
                 + "<img class=\"hero-bg\" src=\"/images/cafe.jpg\" alt=\"Amagan Café\" onerror=\"this.style.display='none'\">"
                 + "<div class=\"hero-ov\"></div>"
                 + "<div class=\"hero-in\">"
                 + "<div class=\"brand-row\"><span class=\"brand\">☕ AMAGAN CAFÉ</span>"
-                + "<div class=\"hero-right\">" + rightUserBtn + "<a class=\"dash-link\" href=\"/admin/dashboard\">← Dashboard</a><span class=\"tbl-pill\">🪑 " + esc(tableLabel) + "</span></div></div>"
+                + "<div class=\"hero-right\">" + rightUserBtn + adminDashBtn + "<span class=\"tbl-pill\">🪑 " + esc(tableLabel) + "</span></div></div>"
                 + "<h1>Good Food, Good Mood!</h1>"
-                + "<p>Warm lights, mountain breeze, and freshly cooked favourites served straight to your table or doorstep.</p>"
-                + "<div class=\"cta-row\"><a class=\"cta-order\" href=\"#menu-start\">Explore Menu ↓</a><a class=\"cta-track\" href=\"/menu/track\">📍 Track Order</a><span class=\"cta-tag\">Table 1–10 &bull; Delivery</span></div>"
+                + "<p>Warm lights, mountain breeze, and freshly cooked favourites served straight to your table or doorstep with Cash on Delivery.</p>"
+                + "<div class=\"cta-row\"><a class=\"cta-order\" href=\"#menu-start\">Explore Menu ↓</a><a class=\"cta-track\" href=\"/menu/track\">📍 Track Order</a><span class=\"cta-tag\">Dine-In &bull; COD Delivery</span></div>"
                 + "</div></header>"
                 + "<main class=\"wrap\">"
                 + trackingBanner
+                + "<section class=\"info-strip\">"
+                + "<div class=\"info-pill\"><span class=\"info-ico\">⚡</span><div><strong>Freshly Prepared</strong><small>Served hot in 15–20 mins</small></div></div>"
+                + "<div class=\"info-pill\"><span class=\"info-ico\">💵</span><div><strong>COD &amp; UPI Available</strong><small>Cash on Delivery or Pay at Table</small></div></div>"
+                + "<div class=\"info-pill\"><span class=\"info-ico\">🕙</span><div><strong>Open Daily</strong><small>10:00 AM – 10:30 PM</small></div></div>"
+                + "</section>"
                 + "<section class=\"story-grid\">"
                 + "<div class=\"story-card\"><img src=\"/images/chef.jpg\" alt=\"Our Chef\" loading=\"lazy\" onerror=\"this.style.display='none'\"><div class=\"story-ov\"><span class=\"story-pill\">Live Kitchen</span><strong>Made Fresh by Our Chef</strong><small>Hot noodles, momos &amp; handcrafted bites</small></div></div>"
                 + "<div class=\"story-card\"><img src=\"/images/pahad.jpg\" alt=\"Pahad View\" loading=\"lazy\" onerror=\"this.style.display='none'\"><div class=\"story-ov\"><span class=\"story-pill\">Pahad Vibes</span><strong>Clouds, Hills &amp; Coffee</strong><small>Sip warm brews with the mountain mist</small></div></div>"
                 + "</section>"
                 + "<div id=\"menu-start\"></div>"
+                + "<div class=\"filter-bar\">"
                 + "<input id=\"sIn\" class=\"search\" type=\"search\" placeholder=\"🔍 Search coffee, burger, pizza, momos, maggi...\">"
+                + "<div class=\"diet-tabs\">"
+                + "<button type=\"button\" class=\"d-tab active\" data-diet=\"\">All</button>"
+                + "<button type=\"button\" class=\"d-tab\" data-diet=\"VEG\">🟢 Veg</button>"
+                + "<button type=\"button\" class=\"d-tab\" data-diet=\"NON_VEG\">🔴 Non-Veg</button>"
+                + "</div></div>"
                 + "<div class=\"sec-h\">Explore Categories</div>"
                 + "<div class=\"cat-row\" id=\"chips\">" + catTiles + "</div>"
                 + "<div class=\"sec-h\">Signature &amp; Popular Picks</div>"
                 + "<div class=\"grid\" id=\"grid\">" + cards + "</div>"
+                + "<footer class=\"cafe-footer\">"
+                + "<div><strong>☕ Amagan Café</strong><small>Freshly brewed coffee &amp; comfort food • Dine-In &amp; Cash on Delivery</small></div>"
+                + "<div class=\"f-links\"><a href=\"#menu-start\">Menu</a><a href=\"/menu/track\">Track Order</a><a href=\"/menu/auth\">Account</a></div>"
+                + "</footer>"
                 + "</main>"
                 + "<div class=\"float-cart\">"
                 + "<div class=\"fc-top\"><div><strong>🛒 Your Tray</strong><br><small id=\"cCount\" style=\"color:#fde68a;\">0 items &bull; Tap below to order</small></div><strong id=\"cTotal\" style=\"font-size:20px;\">₹0</strong></div>"
@@ -322,6 +373,11 @@ public class CustomerMenuController {
                 + "<div class=\"sheet\" id=\"sheet\"><div class=\"sheet-box\">"
                 + "<div style=\"display:flex;justify-content:space-between;align-items:center;\"><h3 style=\"margin:0;\">🛒 Your Order</h3><button type=\"button\" onclick=\"closeSheet()\" style=\"border:none;background:none;font-size:24px;cursor:pointer;\">&times;</button></div>"
                 + "<div id=\"cList\" style=\"margin-top:8px;\"></div>"
+                + "<div class=\"bill-box\" id=\"billBox\" style=\"display:none;\">"
+                + "<div class=\"bill-row\"><span>Item Total</span><strong id=\"bSub\">₹0</strong></div>"
+                + "<div class=\"bill-row\"><span>Delivery / Table Charge</span><strong style=\"color:#15803d;\">FREE</strong></div>"
+                + "<div class=\"bill-row\" style=\"border-top:1px dashed #86efac;padding-top:5px;margin-top:5px;\"><strong>Grand Total</strong><strong id=\"bGrand\">₹0</strong></div>"
+                + "</div>"
                 + "<form method=\"post\" action=\"/menu/order\" onsubmit=\"return prepareOrder()\">"
                 + "<input type=\"hidden\" id=\"orderTypeInput\" name=\"orderType\" value=\"AT_CAFE\">"
                 + "<input type=\"hidden\" name=\"tableToken\" value=\"" + esc(preselectedTable) + "\">"
@@ -329,7 +385,7 @@ public class CustomerMenuController {
                 + "<input type=\"hidden\" id=\"totalInput\" name=\"totalAmount\">"
                 + "<div class=\"mode-switch\">"
                 + "<button type=\"button\" id=\"btnCafe\" class=\"mode-btn active\" onclick=\"setMode('AT_CAFE')\">🪑 At Café (Table)</button>"
-                + "<button type=\"button\" id=\"btnDelivery\" class=\"mode-btn\" onclick=\"setMode('DELIVERY')\">🛵 Delivery</button>"
+                + "<button type=\"button\" id=\"btnDelivery\" class=\"mode-btn\" onclick=\"setMode('DELIVERY')\">🛵 Delivery (COD)</button>"
                 + "</div>"
                 + "<div id=\"cafeFields\" class=\"sub-panel\">"
                 + "<label class=\"f-lbl\">Kaun si Table par laana hai? *</label>"
@@ -350,18 +406,25 @@ public class CustomerMenuController {
                 + "<input type=\"text\" name=\"deliveryGuestName\" value=\"" + esc(loggedUserName) + "\" class=\"f-in\" placeholder=\"👤 Name\">"
                 + "</div>"
                 + "<input type=\"text\" name=\"instructions\" class=\"f-in\" placeholder=\"📝 Taste Note (e.g. Less spicy, extra cheese)\">"
-                + "<select name=\"paymentMode\" class=\"f-in\"><option value=\"PAY_AT_COUNTER\">💵 Payment: Pay at Counter / Cash</option><option value=\"UPI_AT_TABLE\">📱 Payment: UPI / QR</option></select>"
+                + "<label class=\"f-lbl\">Payment Method *</label>"
+                + "<select id=\"paymentSelect\" name=\"paymentMode\" class=\"f-in\">"
+                + "<option value=\"COD\">💵 Cash on Delivery (COD)</option>"
+                + "<option value=\"PAY_AT_COUNTER\" selected>🏪 Pay at Counter / Cash</option>"
+                + "<option value=\"UPI_AT_TABLE\">📱 UPI / QR Scan</option>"
+                + "</select>"
                 + "<button type=\"submit\" class=\"fc-btn\" style=\"margin-top:6px;\">✅ Confirm Order</button>"
                 + "</form></div></div>"
 
                 + "<script>"
                 + catalogJs
-                + "const cart={};let activeCat='';let orderMode='AT_CAFE';"
+                + "const cart={};let activeCat='';let activeDiet='';let orderMode='AT_CAFE';"
                 + "function setMode(m){orderMode=m;document.getElementById('orderTypeInput').value=m;"
                 + "document.getElementById('btnCafe').classList.toggle('active',m==='AT_CAFE');"
                 + "document.getElementById('btnDelivery').classList.toggle('active',m==='DELIVERY');"
                 + "document.getElementById('cafeFields').style.display=(m==='AT_CAFE')?'block':'none';"
-                + "document.getElementById('deliveryFields').style.display=(m==='DELIVERY')?'block':'none';}"
+                + "document.getElementById('deliveryFields').style.display=(m==='DELIVERY')?'block':'none';"
+                + "const paySel=document.getElementById('paymentSelect');"
+                + "if(paySel){paySel.value=(m==='DELIVERY')?'COD':'PAY_AT_COUNTER';}}"
                 + "function addByKey(k){const item=CATALOG[k];if(!item)return;if(!cart[k])cart[k]={key:k,name:item.name,price:Number(item.price),qty:0};cart[k].qty+=1;syncAll();}"
                 + "function chgByKey(k,d){if(!cart[k])return;cart[k].qty+=d;if(cart[k].qty<=0)delete cart[k];syncAll();}"
                 + "function remByKey(k){delete cart[k];syncAll();}"
@@ -370,6 +433,8 @@ public class CustomerMenuController {
                 + "vals.forEach(x=>{q+=x.qty;t+=x.price*x.qty;html+='<div class=\"c-item\"><div><strong>'+x.name+'</strong><br><small>₹'+x.price+' &times; '+x.qty+' = ₹'+(x.price*x.qty)+'</small></div><div><button type=\"button\" class=\"qty-b\" onclick=\"chgByKey(\\''+x.key+'\\',-1)\">−</button><strong>'+x.qty+'</strong><button type=\"button\" class=\"qty-b\" onclick=\"chgByKey(\\''+x.key+'\\',1)\">+</button><button type=\"button\" class=\"rm-b\" onclick=\"remByKey(\\''+x.key+'\\')\">🗑️</button></div></div>';});"
                 + "if(!html)html='<p style=\"color:#78716c;\">🛒 Your tray is empty. Tap Add + on any dish.</p>';"
                 + "document.getElementById('cList').innerHTML=html;"
+                + "const billBox=document.getElementById('billBox');"
+                + "if(billBox){billBox.style.display=q>0?'block':'none';document.getElementById('bSub').textContent='₹'+t;document.getElementById('bGrand').textContent='₹'+t;}"
                 + "document.getElementById('cCount').textContent=q+(q===1?' item':' items')+' • Ready to order';"
                 + "document.getElementById('cTotal').textContent='₹'+t;}"
                 + "function syncAll(){syncCardSlots();renderCart();}"
@@ -390,9 +455,10 @@ public class CustomerMenuController {
                 + "let tot=0,parts=[];vals.forEach(x=>{tot+=x.price*x.qty;parts.push(x.name+' × '+x.qty);});"
                 + "document.getElementById('summaryInput').value=parts.join(', ');document.getElementById('totalInput').value=tot;return true;}"
                 + "const sIn=document.getElementById('sIn'),cards=Array.from(document.querySelectorAll('.dish-card'));"
-                + "function filterMenu(){const q=(sIn.value||'').toLowerCase().trim();cards.forEach(c=>{const okS=!q||(c.getAttribute('data-s')||'').includes(q);const okC=!activeCat||(c.getAttribute('data-cat')||'')===activeCat;c.style.display=(okS&&okC)?'':'none';});}"
+                + "function filterMenu(){const q=(sIn.value||'').toLowerCase().trim();cards.forEach(c=>{const okS=!q||(c.getAttribute('data-s')||'').includes(q);const okC=!activeCat||(c.getAttribute('data-cat')||'')===activeCat;const okD=!activeDiet||(c.getAttribute('data-diet')||'')===activeDiet;c.style.display=(okS&&okC&&okD)?'':'none';});}"
                 + "sIn.addEventListener('input',filterMenu);"
                 + "document.querySelectorAll('#chips .cat-tile').forEach(b=>{b.addEventListener('click',()=>{document.querySelectorAll('#chips .cat-tile').forEach(x=>x.classList.remove('active'));b.classList.add('active');activeCat=b.getAttribute('data-cat')||'';filterMenu();});});"
+                + "document.querySelectorAll('.d-tab').forEach(b=>{b.addEventListener('click',()=>{document.querySelectorAll('.d-tab').forEach(x=>x.classList.remove('active'));b.classList.add('active');activeDiet=b.getAttribute('data-diet')||'';filterMenu();});});"
                 + "syncAll();"
                 + "</script></body></html>";
     }
@@ -473,6 +539,7 @@ public class CustomerMenuController {
         }
 
         String selfRefreshUrl = "/menu/track?order=" + esc(cleanOrder) + "&phone=" + esc(cleanPhone);
+        String trackDashLink = isCurrentUserAdmin() ? "<a href=\"/admin/dashboard\">Dashboard</a>" : "";
 
         return "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"UTF-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">"
                 + "<meta http-equiv=\"refresh\" content=\"10\"><title>Amagan Café — Live Order Tracker</title><style>"
@@ -500,7 +567,7 @@ public class CustomerMenuController {
                 + "@media(max-width:540px){.f-row{grid-template-columns:1fr;}}"
                 + "</style></head><body>"
                 + "<header class=\"top\"><div class=\"top-in\"><div><div class=\"sub\">☕ AMAGAN CAFÉ &bull; LIVE TRACKER</div><h1>Track Your Order</h1></div>"
-                + "<div class=\"links\"><a href=\"/menu\">← Back to Menu</a><a href=\"/admin/dashboard\">Dashboard</a></div></div></header>"
+                + "<div class=\"links\"><a href=\"/menu\">← Back to Menu</a>" + trackDashLink + "</div></div></header>"
                 + "<main class=\"wrap\">"
                 + "<form method=\"get\" action=\"/menu/track\" class=\"search-box\">"
                 + "<div class=\"f-row\">"
@@ -572,7 +639,20 @@ public class CustomerMenuController {
 
         String itemsPart = (summary != null && !summary.isBlank()) ? "Items: " + summary.trim() : "";
         String notePart = (instructions != null && !instructions.isBlank()) ? " | Note: " + instructions.trim() : "";
-        String payPart = "UPI_AT_TABLE".equalsIgnoreCase(paymentMode) ? " | Pay: UPI" : " | Pay: Cash/Counter";
+        String payNormalized = (paymentMode != null) ? paymentMode.trim().toUpperCase() : "PAY_AT_COUNTER";
+        String payPart;
+        String payStatus;
+        if ("COD".equals(payNormalized)) {
+            payPart = " | Pay: Cash on Delivery (COD)";
+            payStatus = "COD_PENDING";
+        } else if ("UPI_AT_TABLE".equals(payNormalized)) {
+            payPart = " | Pay: UPI / QR";
+            payStatus = "UPI_PENDING";
+        } else {
+            payPart = " | Pay: Cash / Counter";
+            payStatus = "UNPAID";
+        }
+
         String combinedNotes = (modeLabel + (itemsPart.isBlank() ? "" : " | " + itemsPart) + notePart + payPart).trim();
         if (combinedNotes.length() > 295) {
             combinedNotes = combinedNotes.substring(0, 295);
@@ -586,7 +666,7 @@ public class CustomerMenuController {
         order.setCustomerPhone(phone);
         order.setSpecialInstructions(combinedNotes);
         order.setOrderStatus("PENDING");
-        order.setPaymentStatus("UPI_AT_TABLE".equalsIgnoreCase(paymentMode) ? "UPI_PENDING" : "UNPAID");
+        order.setPaymentStatus(payStatus);
         order.setTotalAmount(amt);
         order.setCreatedAt(LocalDateTime.now());
         customerOrderRepository.save(order);
