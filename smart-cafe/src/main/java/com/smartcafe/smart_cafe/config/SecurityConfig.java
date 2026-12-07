@@ -6,12 +6,17 @@ import org.springframework.boot.CommandLineRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
+
+import java.util.List;
 
 @Configuration
 public class SecurityConfig {
@@ -25,11 +30,17 @@ public class SecurityConfig {
     public UserDetailsService userDetailsService(AdminUserRepository adminUserRepository) {
         return username -> {
             AdminUser admin = adminUserRepository.findByUsername(username)
-                    .orElseThrow(() -> new UsernameNotFoundException("Admin not found: " + username));
+                    .orElseThrow(() -> new UsernameNotFoundException("User not found: " + username));
+
+            String rawRole = (admin.getRole() == null || admin.getRole().isBlank())
+                    ? "ROLE_USER"
+                    : admin.getRole().trim().toUpperCase();
+            String normalizedRole = rawRole.startsWith("ROLE_") ? rawRole : "ROLE_" + rawRole;
+
             return User.builder()
                     .username(admin.getUsername())
                     .password(admin.getPasswordHash())
-                    .roles("ADMIN")
+                    .authorities(List.of(new SimpleGrantedAuthority(normalizedRole)))
                     .disabled(!admin.isActive())
                     .build();
         };
@@ -53,7 +64,23 @@ public class SecurityConfig {
     }
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    public AuthenticationSuccessHandler roleBasedSuccessHandler() {
+        return (request, response, authentication) -> {
+            boolean isAdmin = authentication.getAuthorities().stream()
+                    .map(GrantedAuthority::getAuthority)
+                    .anyMatch("ROLE_ADMIN"::equals);
+
+            if (isAdmin) {
+                response.sendRedirect("/admin/dashboard");
+            } else {
+                response.sendRedirect("/menu");
+            }
+        };
+    }
+
+    @Bean
+    public SecurityFilterChain securityFilterChain(HttpSecurity http,
+                                                   AuthenticationSuccessHandler roleBasedSuccessHandler) throws Exception {
         http
                 .csrf(csrf -> csrf.disable())
                 .authorizeHttpRequests(auth -> auth
@@ -61,12 +88,13 @@ public class SecurityConfig {
                                 "/css/**", "/js/**", "/images/**", "/uploads/**",
                                 "/menu", "/menu/**", "/auth", "/signup", "/error"
                         ).permitAll()
+                        .requestMatchers("/admin/**").hasRole("ADMIN")
                         .anyRequest().authenticated()
                 )
                 .formLogin(form -> form
                         .loginPage("/auth")
                         .loginProcessingUrl("/login")
-                        .defaultSuccessUrl("/admin/dashboard", true)
+                        .successHandler(roleBasedSuccessHandler)
                         .failureUrl("/auth?error=true")
                         .permitAll()
                 )
