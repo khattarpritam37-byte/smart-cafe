@@ -29,8 +29,9 @@ public class SecurityConfig {
     @Bean
     public UserDetailsService userDetailsService(AdminUserRepository adminUserRepository) {
         return username -> {
-            AdminUser admin = adminUserRepository.findByUsername(username)
-                    .orElseThrow(() -> new UsernameNotFoundException("User not found: " + username));
+            String cleanUsername = username == null ? "" : username.trim();
+            AdminUser admin = adminUserRepository.findByUsername(cleanUsername)
+                    .orElseThrow(() -> new UsernameNotFoundException("User not found: " + cleanUsername));
 
             String rawRole = (admin.getRole() == null || admin.getRole().isBlank())
                     ? "ROLE_USER"
@@ -49,17 +50,21 @@ public class SecurityConfig {
     @Bean
     public CommandLineRunner seedDefaultAdmin(AdminUserRepository repo, PasswordEncoder encoder) {
         return args -> {
-            if (repo.findByUsername("admin").isEmpty()) {
-                AdminUser admin = new AdminUser();
+            AdminUser admin = repo.findByUsername("admin").orElseGet(AdminUser::new);
+            if (admin.getFullName() == null || admin.getFullName().isBlank()) {
                 admin.setFullName("Cafe Manager");
-                admin.setUsername("admin");
-                admin.setEmail("admin@smartcafe.local");
-                admin.setPasswordHash(encoder.encode("admin123"));
-                admin.setCafeName("Smart Cafe");
-                admin.setRole("ROLE_ADMIN");
-                admin.setActive(true);
-                repo.save(admin);
             }
+            admin.setUsername("admin");
+            if (admin.getEmail() == null || admin.getEmail().isBlank()) {
+                admin.setEmail("admin@smartcafe.local");
+            }
+            admin.setPasswordHash(encoder.encode("admin123"));
+            if (admin.getCafeName() == null || admin.getCafeName().isBlank()) {
+                admin.setCafeName("Smart Cafe");
+            }
+            admin.setRole("ROLE_ADMIN");
+            admin.setActive(true);
+            repo.save(admin);
         };
     }
 
@@ -106,4 +111,3 @@ public class SecurityConfig {
         return http.build();
     }
 }
-
