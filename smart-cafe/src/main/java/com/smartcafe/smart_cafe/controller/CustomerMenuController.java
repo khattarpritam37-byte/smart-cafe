@@ -98,12 +98,15 @@ public class CustomerMenuController {
         }
 
         boolean isLoggedIn = !loggedUserName.isBlank();
-        String rightUserBtn = isLoggedIn
-                ? "<a class=\"user-pill\" href=\"/menu/profile" + (!preselectedTable.isBlank() ? "?table=" + esc(preselectedTable) : "") + "\">👤 " + esc(loggedUserName) + "</a>"
-                : "<a class=\"login-pill\" href=\"/menu/auth" + (!preselectedTable.isBlank() ? "?table=" + esc(preselectedTable) : "") + "\">Login / Signup</a>";
+        String authHref = isLoggedIn
+                ? "/menu/profile" + (!preselectedTable.isBlank() ? "?table=" + esc(preselectedTable) : "")
+                : "/menu/auth" + (!preselectedTable.isBlank() ? "?table=" + esc(preselectedTable) : "");
+        String authPillHtml = isLoggedIn
+                ? "<a class=\"user-pill\" href=\"" + authHref + "\">👤 " + esc(loggedUserName) + "</a>"
+                : "<a class=\"login-pill\" href=\"" + authHref + "\">👤 Login / Signup</a>";
 
-        String adminDashBtn = isCurrentUserAdmin()
-                ? "<a class=\"dash-link\" href=\"/admin/dashboard\">⚙️ Admin Panel</a>"
+        String drawerAdminItem = isCurrentUserAdmin()
+                ? "<a class=\"nav-item\" href=\"/admin/dashboard\">⚙️ Admin Dashboard</a>"
                 : "";
 
         List<CustomerOrder> allOrders = customerOrderRepository.findAll();
@@ -240,17 +243,24 @@ public class CustomerMenuController {
         return "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"UTF-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0, maximum-scale=1.0\"><title>Amagan Café — Good Food, Good Mood!</title><style>"
                 + ":root{--bg:#f5f1ea;--card:#ffffff;--ink:#1c1917;--mut:#78716c;--espresso:#18110d;--amber:#f59e0b;--g2:#15803d;--gbg:#dcfce7;}"
                 + "*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}body{margin:0;font-family:'Segoe UI',Arial,sans-serif;background:var(--bg);color:var(--ink);padding-bottom:125px;}"
-                + ".hero{position:relative;min-height:305px;background:var(--espresso);color:#fff;overflow:hidden;display:flex;align-items:flex-end;border-bottom:3px solid rgba(245,158,11,0.5);}"
+                + ".hero{position:relative;min-height:315px;background:var(--espresso);color:#fff;overflow:hidden;display:flex;align-items:flex-end;border-bottom:3px solid rgba(245,158,11,0.5);}"
                 + ".hero-bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 42%;filter:brightness(0.68);}"
-                + ".hero-ov{position:absolute;inset:0;background:linear-gradient(180deg,rgba(18,12,8,0.65) 0%,rgba(18,12,8,0.34) 45%,rgba(18,12,8,0.94) 100%);}"
-                + ".hero-in{position:relative;z-index:2;width:100%;max-width:980px;margin:0 auto;padding:18px 16px 24px;}"
-                + ".brand-row{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:52px;}"
-                + ".brand{font-size:12px;letter-spacing:1.6px;font-weight:800;color:#fcd34d;text-transform:uppercase;background:rgba(0,0,0,0.48);backdrop-filter:blur(6px);padding:6px 12px;border-radius:999px;border:1px solid rgba(252,211,77,0.35);}"
-                + ".hero-right{display:flex;gap:7px;align-items:center;flex-wrap:wrap;}"
-                + ".dash-link{color:#fff;text-decoration:none;background:rgba(0,0,0,0.5);border:1px solid rgba(255,255,255,0.24);padding:6px 11px;border-radius:999px;font-size:12px;font-weight:700;}"
-                + ".login-pill{text-decoration:none;background:#16a34a;color:#fff;padding:6px 12px;border-radius:999px;font-size:12px;font-weight:800;}"
-                + ".user-pill{text-decoration:none;background:#f0fdf4;color:#14532d;border:1.5px solid #86efac;padding:6px 12px;border-radius:999px;font-size:12px;font-weight:800;}"
-                + ".tbl-pill{background:rgba(245,158,11,0.95);color:#1c1917;padding:6px 12px;border-radius:999px;font-size:12px;font-weight:800;}"
+                + ".hero-ov{position:absolute;inset:0;background:linear-gradient(180deg,rgba(18,12,8,0.68) 0%,rgba(18,12,8,0.34) 45%,rgba(18,12,8,0.94) 100%);}"
+                + ".hero-in{position:relative;z-index:2;width:100%;max-width:980px;margin:0 auto;padding:16px 16px 24px;}"
+                + ".top-bar{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;}"
+                + ".brand{font-size:13px;letter-spacing:1.4px;font-weight:800;color:#fcd34d;text-transform:uppercase;background:rgba(0,0,0,0.48);backdrop-filter:blur(6px);padding:7px 13px;border-radius:999px;border:1px solid rgba(252,211,77,0.35);display:inline-flex;align-items:center;gap:6px;}"
+                + ".ham-btn{width:40px;height:40px;border-radius:12px;border:1px solid rgba(255,255,255,0.25);background:rgba(0,0,0,0.52);color:#fff;font-size:20px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;}"
+                + ".sub-action-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:34px;}"
+                + ".login-pill{text-decoration:none;background:#16a34a;color:#fff;padding:7px 14px;border-radius:999px;font-size:12.5px;font-weight:800;box-shadow:0 4px 12px rgba(22,163,74,0.35);}"
+                + ".user-pill{text-decoration:none;background:#f0fdf4;color:#14532d;border:1.5px solid #86efac;padding:7px 14px;border-radius:999px;font-size:12.5px;font-weight:800;}"
+                + ".tbl-pill{text-decoration:none;background:rgba(245,158,11,0.95);color:#1c1917;padding:7px 14px;border-radius:999px;font-size:12.5px;font-weight:800;}"
+                + ".drawer-backdrop{position:fixed;inset:0;background:rgba(0,0,0,0.55);display:none;justify-content:flex-end;z-index:80;}.drawer-backdrop.open{display:flex;}"
+                + ".drawer-panel{width:280px;max-width:85vw;height:100%;background:#18110d;color:#fff;padding:20px 16px;display:flex;flex-direction:column;gap:10px;box-shadow:-10px 0 30px rgba(0,0,0,0.45);}"
+                + ".drawer-head{display:flex;justify-content:space-between;align-items:center;padding-bottom:12px;border-bottom:1px solid rgba(255,255,255,0.14);}"
+                + ".drawer-head strong{color:#fcd34d;font-size:15px;}"
+                + ".drawer-close{border:none;background:rgba(255,255,255,0.12);color:#fff;width:32px;height:32px;border-radius:9px;font-size:18px;cursor:pointer;}"
+                + ".nav-item{text-decoration:none;color:#f5f5f4;padding:11px 13px;border-radius:12px;background:rgba(255,255,255,0.06);font-size:13.5px;font-weight:700;display:block;}"
+                + ".nav-item:hover{background:rgba(245,158,11,0.2);color:#fde68a;}"
                 + ".hero h1{margin:0 0 6px;font-size:30px;font-weight:800;line-height:1.15;text-shadow:0 2px 10px rgba(0,0,0,0.5);}"
                 + ".hero p{margin:0 0 14px;font-size:13.5px;color:#f5f5f4;max-width:560px;line-height:1.45;}"
                 + ".cta-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;}"
@@ -325,14 +335,24 @@ public class CustomerMenuController {
                 + ".steps{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;text-align:center;font-size:11px;font-weight:700;}"
                 + ".st{background:#f5f5f4;color:#78716c;padding:7px 4px;border-radius:9px;}.st.done{background:var(--gbg);color:#166534;}"
                 + ".err-bar{background:#fee2e2;color:#991b1b;padding:11px 14px;border-radius:12px;margin-bottom:14px;font-weight:700;font-size:13px;}"
-                + "@media(max-width:560px){.hero{min-height:265px;}.brand-row{margin-bottom:42px;}.hero h1{font-size:24px;}.info-strip{grid-template-columns:1fr;}.story-grid{grid-template-columns:1fr 1fr;gap:9px;}.story-card{height:136px;}.grid{grid-template-columns:repeat(2,1fr);gap:10px;}.m-img{height:115px;}}"
+                + "@media(max-width:560px){.hero{min-height:275px;}.sub-action-row{margin-bottom:26px;}.hero h1{font-size:24px;}.info-strip{grid-template-columns:1fr;}.story-grid{grid-template-columns:1fr 1fr;gap:9px;}.story-card{height:136px;}.grid{grid-template-columns:repeat(2,1fr);gap:10px;}.m-img{height:115px;}}"
                 + "</style></head><body>"
+                + "<div class=\"drawer-backdrop\" id=\"navDrawer\" onclick=\"if(event.target===this)toggleDrawer(false)\">"
+                + "<div class=\"drawer-panel\">"
+                + "<div class=\"drawer-head\"><strong>☕ AMAGAN CAFÉ</strong><button type=\"button\" class=\"drawer-close\" onclick=\"toggleDrawer(false)\">&times;</button></div>"
+                + "<a class=\"nav-item\" href=\"#menu-start\" onclick=\"toggleDrawer(false)\">🍽️ Browse Menu</a>"
+                + "<a class=\"nav-item\" href=\"" + authHref + "\">👤 " + (isLoggedIn ? "My Profile (" + esc(loggedUserName) + ")" : "Login / Signup") + "</a>"
+                + "<a class=\"nav-item\" href=\"/menu/track\">📍 Track Live Order</a>"
+                + drawerAdminItem
+                + "</div></div>"
                 + "<header class=\"hero\">"
                 + "<img class=\"hero-bg\" src=\"/images/cafe.jpg\" alt=\"Amagan Café\" onerror=\"this.style.display='none'\">"
                 + "<div class=\"hero-ov\"></div>"
                 + "<div class=\"hero-in\">"
-                + "<div class=\"brand-row\"><span class=\"brand\">☕ AMAGAN CAFÉ</span>"
-                + "<div class=\"hero-right\">" + rightUserBtn + adminDashBtn + "<span class=\"tbl-pill\">🪑 " + esc(tableLabel) + "</span></div></div>"
+                + "<div class=\"top-bar\"><span class=\"brand\">☕ AMAGAN CAFÉ</span>"
+                + "<button type=\"button\" class=\"ham-btn\" aria-label=\"Open Menu\" onclick=\"toggleDrawer(true)\">&#9776;</button></div>"
+                + "<div class=\"sub-action-row\">" + authPillHtml
+                + "<a class=\"tbl-pill\" href=\"#order-sheet-trigger\" onclick=\"event.preventDefault();openSheet();\">🍽️ " + esc(tableLabel) + "</a></div>"
                 + "<h1>Good Food, Good Mood!</h1>"
                 + "<p>Warm lights, mountain breeze, and freshly cooked favourites served straight to your table or doorstep with Cash on Delivery.</p>"
                 + "<div class=\"cta-row\"><a class=\"cta-order\" href=\"#menu-start\">Explore Menu ↓</a><a class=\"cta-track\" href=\"/menu/track\">📍 Track Order</a><span class=\"cta-tag\">Dine-In &bull; COD Delivery</span></div>"
@@ -362,7 +382,7 @@ public class CustomerMenuController {
                 + "<div class=\"grid\" id=\"grid\">" + cards + "</div>"
                 + "<footer class=\"cafe-footer\">"
                 + "<div><strong>☕ Amagan Café</strong><small>Freshly brewed coffee &amp; comfort food • Dine-In &amp; Cash on Delivery</small></div>"
-                + "<div class=\"f-links\"><a href=\"#menu-start\">Menu</a><a href=\"/menu/track\">Track Order</a><a href=\"/menu/auth\">Account</a></div>"
+                + "<div class=\"f-links\"><a href=\"#menu-start\">Menu</a><a href=\"/menu/track\">Track Order</a><a href=\"" + authHref + "\">" + (isLoggedIn ? "Profile" : "Login / Signup") + "</a></div>"
                 + "</footer>"
                 + "</main>"
                 + "<div class=\"float-cart\">"
@@ -418,6 +438,7 @@ public class CustomerMenuController {
                 + "<script>"
                 + catalogJs
                 + "const cart={};let activeCat='';let activeDiet='';let orderMode='AT_CAFE';"
+                + "function toggleDrawer(open){const d=document.getElementById('navDrawer');if(!d)return;d.classList.toggle('open',Boolean(open));}"
                 + "function setMode(m){orderMode=m;document.getElementById('orderTypeInput').value=m;"
                 + "document.getElementById('btnCafe').classList.toggle('active',m==='AT_CAFE');"
                 + "document.getElementById('btnDelivery').classList.toggle('active',m==='DELIVERY');"
