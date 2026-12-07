@@ -70,7 +70,7 @@ public class AuthPageController {
                 + "</head>"
                 + "<body>"
                 + "<div class=\"box\">"
-                + "<div class=\"brand\"><h1>Smart Café</h1><p>Admin &amp; Staff Access</p></div>"
+                + "<div class=\"brand\"><h1>Smart Café</h1><p>Admin &amp; User Access</p></div>"
                 + alertHtml
                 + "<div class=\"tabs\">"
                 + "<button type=\"button\" id=\"loginTab\" class=\"tab-btn active\" onclick=\"switchTab('login')\">Login</button>"
@@ -82,7 +82,7 @@ public class AuthPageController {
                 + "<div class=\"field\"><label>Password</label><input type=\"password\" name=\"password\" required placeholder=\"Enter password\"></div>"
                 + "<button type=\"submit\" class=\"submit-btn\">Sign In</button>"
                 + "</form>"
-                + "<div class=\"hint\">Default demo: <strong>admin</strong> / <strong>admin123</strong></div>"
+                + "<div class=\"hint\">Default admin: <strong>admin</strong> / <strong>admin123</strong></div>"
                 + "</div>"
                 + "<div id=\"signupPanel\" class=\"form-panel\">"
                 + "<form method=\"post\" action=\"/signup\">"
@@ -127,7 +127,7 @@ public class AuthPageController {
         user.setEmail(email != null && !email.isBlank() ? email.trim() : cleanUsername + "@smartcafe.local");
         user.setPasswordHash(passwordEncoder.encode(password));
         user.setCafeName("Smart Cafe");
-        user.setRole("ROLE_ADMIN");
+        user.setRole("ROLE_USER");
         user.setActive(true);
         adminUserRepository.save(user);
 
